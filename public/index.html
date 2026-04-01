@@ -1,0 +1,1058 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>数字员工</title>
+  <script src="https://cdn.jsdelivr.net/npm/marked@14/marked.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/dompurify@3/dist/purify.min.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0f1117;
+      --sidebar-bg: #161b27;
+      --panel-bg: #1a2035;
+      --border: #2a3352;
+      --accent: #4f7cff;
+      --accent-hover: #6b94ff;
+      --text: #e2e8f0;
+      --text-muted: #7b8ab0;
+      --user-bubble: #1e3a5f;
+      --assistant-bubble: #1e2640;
+      --danger: #e05252;
+      --success: #4caf7d;
+      --thinking: #9b6dff;
+      --radius: 12px;
+      --font: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    body {
+      font-family: var(--font);
+      background: var(--bg);
+      color: var(--text);
+      height: 100vh;
+      display: flex;
+      overflow: hidden;
+    }
+
+    /* ── Sidebar ── */
+    #sidebar {
+      width: 260px;
+      min-width: 260px;
+      background: var(--sidebar-bg);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    #sidebar-header {
+      padding: 20px 16px 12px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    #sidebar-header h1 {
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--text);
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    #sidebar-header h1 .logo {
+      width: 28px; height: 28px;
+      background: var(--accent);
+      border-radius: 8px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 14px;
+    }
+
+    #new-session-btn {
+      width: 100%;
+      padding: 8px 12px;
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex; align-items: center; justify-content: center; gap: 6px;
+      transition: background 0.15s;
+    }
+    #new-session-btn:hover { background: var(--accent-hover); }
+
+    #session-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 8px;
+    }
+
+    .session-item {
+      padding: 10px 12px;
+      border-radius: 8px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      transition: background 0.1s;
+      position: relative;
+    }
+    .session-item:hover { background: rgba(79,124,255,0.08); }
+    .session-item.active { background: rgba(79,124,255,0.15); }
+
+    .session-item .session-name {
+      flex: 1;
+      font-size: 13px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .session-item .session-dot {
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      background: var(--text-muted);
+      flex-shrink: 0;
+    }
+    .session-item.active .session-dot { background: var(--accent); }
+
+    .session-delete {
+      opacity: 0;
+      background: none;
+      border: none;
+      color: var(--text-muted);
+      cursor: pointer;
+      font-size: 16px;
+      padding: 2px;
+      border-radius: 4px;
+      transition: opacity 0.1s, color 0.1s;
+      flex-shrink: 0;
+    }
+    .session-item:hover .session-delete { opacity: 1; }
+    .session-delete:hover { color: var(--danger); }
+
+    #sidebar-footer {
+      padding: 12px;
+      border-top: 1px solid var(--border);
+    }
+
+    #kb-toggle-btn {
+      width: 100%;
+      padding: 8px 12px;
+      background: transparent;
+      color: var(--text-muted);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 13px;
+      cursor: pointer;
+      display: flex; align-items: center; gap: 8px;
+      transition: all 0.15s;
+    }
+    #kb-toggle-btn:hover { border-color: var(--accent); color: var(--text); }
+
+    /* ── Main ── */
+    #main {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      position: relative;
+    }
+
+    /* ── Chat Header ── */
+    #chat-header {
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--sidebar-bg);
+      flex-shrink: 0;
+    }
+
+    #chat-header .session-title {
+      font-size: 15px;
+      font-weight: 600;
+    }
+
+    #clear-history-btn {
+      background: none;
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      padding: 5px 10px;
+      border-radius: 6px;
+      font-size: 12px;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    #clear-history-btn:hover { border-color: var(--danger); color: var(--danger); }
+
+    /* ── Messages ── */
+    #messages {
+      flex: 1;
+      overflow-y: auto;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    #empty-state {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      color: var(--text-muted);
+      gap: 12px;
+      text-align: center;
+    }
+    #empty-state .icon { font-size: 48px; }
+    #empty-state h2 { font-size: 20px; color: var(--text); }
+    #empty-state p { font-size: 14px; max-width: 300px; line-height: 1.6; }
+
+    .message { display: flex; gap: 10px; max-width: 100%; }
+    .message.user { flex-direction: row-reverse; }
+
+    .avatar {
+      width: 32px; height: 32px;
+      border-radius: 8px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 14px;
+      flex-shrink: 0;
+      margin-top: 2px;
+    }
+    .message.user .avatar { background: var(--accent); }
+    .message.assistant .avatar { background: #2a3560; }
+
+    .bubble {
+      padding: 12px 16px;
+      border-radius: var(--radius);
+      font-size: 14px;
+      line-height: 1.7;
+      max-width: 680px;
+      word-break: break-word;
+    }
+    .message.user .bubble {
+      background: var(--user-bubble);
+      border-top-right-radius: 4px;
+    }
+    .message.assistant .bubble {
+      background: var(--assistant-bubble);
+      border-top-left-radius: 4px;
+    }
+
+    .thinking-block {
+      background: rgba(155, 109, 255, 0.08);
+      border: 1px solid rgba(155, 109, 255, 0.25);
+      border-radius: 8px;
+      padding: 8px 12px;
+      margin-bottom: 8px;
+      font-size: 12px;
+      color: var(--thinking);
+    }
+    .thinking-block summary {
+      cursor: pointer;
+      font-weight: 600;
+      user-select: none;
+      list-style: none;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .thinking-block summary::before { content: "▶"; font-size: 10px; transition: transform 0.2s; }
+    .thinking-block[open] summary::before { transform: rotate(90deg); }
+    .thinking-text { margin-top: 8px; white-space: pre-wrap; line-height: 1.6; }
+
+    .tool-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      background: rgba(79,124,255,0.1);
+      border: 1px solid rgba(79,124,255,0.3);
+      color: var(--accent);
+      padding: 3px 8px;
+      border-radius: 20px;
+      font-size: 11px;
+      font-weight: 600;
+      margin-bottom: 8px;
+      animation: pulse 1.5s infinite;
+    }
+    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.5} }
+
+    .usage-info {
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-top: 6px;
+      text-align: right;
+    }
+
+    /* Markdown-like formatting */
+    .bubble p { margin-bottom: 8px; }
+    .bubble p:last-child { margin-bottom: 0; }
+    .bubble code {
+      background: rgba(0,0,0,0.3);
+      padding: 2px 5px;
+      border-radius: 4px;
+      font-family: "JetBrains Mono", "Fira Code", monospace;
+      font-size: 12px;
+    }
+    .bubble pre {
+      background: rgba(0,0,0,0.35);
+      padding: 12px;
+      border-radius: 8px;
+      overflow-x: auto;
+      margin: 8px 0;
+    }
+    .bubble pre code { background: none; padding: 0; }
+    .bubble strong { color: #fff; }
+    .bubble ul, .bubble ol { padding-left: 20px; margin: 6px 0; }
+    .bubble li { margin-bottom: 4px; }
+    .bubble h1,.bubble h2,.bubble h3 { margin: 10px 0 6px; color: #fff; }
+
+    /* Cursor blink */
+    .cursor {
+      display: inline-block;
+      width: 2px;
+      height: 1em;
+      background: var(--text);
+      vertical-align: text-bottom;
+      animation: blink 0.8s step-end infinite;
+      margin-left: 1px;
+    }
+    @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0} }
+
+    /* ── Input area ── */
+    #input-area {
+      padding: 16px 20px;
+      border-top: 1px solid var(--border);
+      background: var(--sidebar-bg);
+      flex-shrink: 0;
+    }
+
+    #options-bar {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 10px;
+      flex-wrap: wrap;
+    }
+
+    .option-toggle {
+      padding: 5px 10px;
+      border-radius: 20px;
+      border: 1px solid var(--border);
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 12px;
+      cursor: pointer;
+      transition: all 0.15s;
+      display: flex; align-items: center; gap: 4px;
+    }
+    .option-toggle:hover { border-color: var(--accent); color: var(--text); }
+    .option-toggle.active { background: rgba(79,124,255,0.15); border-color: var(--accent); color: var(--accent); }
+
+    #input-row {
+      display: flex;
+      gap: 10px;
+      align-items: flex-end;
+    }
+
+    #message-input {
+      flex: 1;
+      background: var(--panel-bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 14px;
+      color: var(--text);
+      font-size: 14px;
+      font-family: var(--font);
+      resize: none;
+      min-height: 44px;
+      max-height: 160px;
+      outline: none;
+      transition: border-color 0.15s;
+      line-height: 1.5;
+    }
+    #message-input:focus { border-color: var(--accent); }
+    #message-input::placeholder { color: var(--text-muted); }
+
+    #send-btn {
+      width: 44px; height: 44px;
+      background: var(--accent);
+      border: none;
+      border-radius: 10px;
+      color: #fff;
+      font-size: 18px;
+      cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      transition: background 0.15s;
+      flex-shrink: 0;
+    }
+    #send-btn:hover { background: var(--accent-hover); }
+    #send-btn:disabled { background: var(--border); cursor: not-allowed; }
+
+    /* ── Knowledge Base Panel ── */
+    #kb-panel {
+      width: 320px;
+      min-width: 320px;
+      background: var(--sidebar-bg);
+      border-left: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      transition: width 0.25s, min-width 0.25s;
+    }
+    #kb-panel.hidden { width: 0; min-width: 0; overflow: hidden; }
+
+    #kb-header {
+      padding: 16px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    #kb-header h2 { font-size: 14px; font-weight: 700; }
+
+    #kb-close { background: none; border: none; color: var(--text-muted); cursor: pointer; font-size: 18px; }
+    #kb-close:hover { color: var(--text); }
+
+    #kb-upload-area {
+      margin: 12px;
+      border: 2px dashed var(--border);
+      border-radius: 10px;
+      padding: 20px;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.15s;
+      color: var(--text-muted);
+      font-size: 13px;
+    }
+    #kb-upload-area:hover, #kb-upload-area.drag-over {
+      border-color: var(--accent);
+      background: rgba(79,124,255,0.05);
+      color: var(--text);
+    }
+    #kb-upload-area .upload-icon { font-size: 28px; margin-bottom: 6px; }
+    #kb-file-input { display: none; }
+
+    #kb-list { flex: 1; overflow-y: auto; padding: 0 12px 12px; }
+
+    .kb-item {
+      background: var(--panel-bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      margin-bottom: 8px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .kb-item .kb-icon { font-size: 20px; flex-shrink: 0; }
+    .kb-item .kb-info { flex: 1; overflow: hidden; }
+    .kb-item .kb-name { font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .kb-item .kb-meta { font-size: 11px; color: var(--text-muted); margin-top: 2px; }
+    .kb-item .kb-delete { background: none; border: none; color: var(--text-muted); cursor: pointer; font-size: 16px; flex-shrink: 0; padding: 2px; }
+    .kb-item .kb-delete:hover { color: var(--danger); }
+    .kb-item.unsupported { opacity: 0.5; }
+
+    #kb-empty {
+      text-align: center;
+      color: var(--text-muted);
+      font-size: 13px;
+      padding: 20px;
+    }
+
+    /* ── Upload progress ── */
+    .upload-progress {
+      background: var(--panel-bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      margin-bottom: 8px;
+      font-size: 12px;
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .spinner {
+      width: 16px; height: 16px;
+      border: 2px solid var(--border);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin 0.6s linear infinite;
+      flex-shrink: 0;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ── Toast ── */
+    #toast {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%) translateY(100px);
+      background: #2a3560;
+      color: var(--text);
+      padding: 10px 20px;
+      border-radius: 8px;
+      font-size: 13px;
+      transition: transform 0.25s;
+      z-index: 999;
+      pointer-events: none;
+    }
+    #toast.show { transform: translateX(-50%) translateY(0); }
+
+    /* ── Modal ── */
+    .modal-overlay {
+      position: fixed; inset: 0;
+      background: rgba(0,0,0,0.6);
+      display: flex; align-items: center; justify-content: center;
+      z-index: 100;
+    }
+    .modal-overlay.hidden { display: none; }
+    .modal {
+      background: var(--panel-bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 24px;
+      width: 360px;
+    }
+    .modal h3 { font-size: 16px; margin-bottom: 16px; }
+    .modal input {
+      width: 100%;
+      background: var(--sidebar-bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 9px 12px;
+      color: var(--text);
+      font-size: 14px;
+      outline: none;
+      margin-bottom: 16px;
+    }
+    .modal input:focus { border-color: var(--accent); }
+    .modal-actions { display: flex; gap: 8px; justify-content: flex-end; }
+    .btn-secondary {
+      padding: 8px 16px;
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      border-radius: 8px;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    .btn-primary {
+      padding: 8px 16px;
+      background: var(--accent);
+      border: none;
+      color: #fff;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn-primary:hover { background: var(--accent-hover); }
+
+    /* Scrollbar */
+    ::-webkit-scrollbar { width: 5px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+    #no-session {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      color: var(--text-muted);
+      gap: 12px;
+    }
+    #no-session .icon { font-size: 56px; }
+    #no-session h2 { font-size: 18px; color: var(--text); }
+    #no-session p { font-size: 14px; }
+  </style>
+</head>
+<body>
+
+<!-- Sidebar -->
+<div id="sidebar">
+  <div id="sidebar-header">
+    <h1><span class="logo">🤖</span> 数字员工</h1>
+    <button id="new-session-btn">＋ 新建会话</button>
+  </div>
+  <div id="session-list"></div>
+  <div id="sidebar-footer">
+    <button id="kb-toggle-btn">📚 知识库管理</button>
+  </div>
+</div>
+
+<!-- Main -->
+<div id="main">
+  <div id="no-session">
+    <div class="icon">💬</div>
+    <h2>选择或新建一个会话</h2>
+    <p>点击左侧「新建会话」开始工作</p>
+  </div>
+  <div id="chat-area" style="display:none; flex:1; flex-direction:column; overflow:hidden;">
+    <div id="chat-header">
+      <span class="session-title" id="chat-session-name">会话</span>
+      <button id="clear-history-btn">清空记录</button>
+    </div>
+    <div id="messages"></div>
+    <div id="input-area">
+      <div id="options-bar">
+        <button class="option-toggle" id="opt-search" title="联网搜索">🔍 联网搜索</button>
+        <button class="option-toggle" id="opt-kb" title="使用知识库">📚 知识库</button>
+      </div>
+      <div id="input-row">
+        <textarea id="message-input" placeholder="输入消息，Shift+Enter 换行，Enter 发送…" rows="1"></textarea>
+        <button id="send-btn">↑</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- KB Panel -->
+<div id="kb-panel" class="hidden">
+  <div id="kb-header">
+    <h2>📚 知识库</h2>
+    <button id="kb-close">✕</button>
+  </div>
+  <div id="kb-upload-area">
+    <div class="upload-icon">📎</div>
+    <div>点击上传或拖拽文件</div>
+    <div style="font-size:11px;margin-top:4px;">支持 PDF、图片、文本、Word 等</div>
+    <input type="file" id="kb-file-input" multiple />
+  </div>
+  <div id="kb-list"></div>
+</div>
+
+<!-- New Session Modal -->
+<div class="modal-overlay hidden" id="new-session-modal">
+  <div class="modal">
+    <h3>新建会话</h3>
+    <input type="text" id="new-session-name" placeholder="会话名称（可留空）" />
+    <div class="modal-actions">
+      <button class="btn-secondary" id="modal-cancel">取消</button>
+      <button class="btn-primary" id="modal-confirm">创建</button>
+    </div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div id="toast"></div>
+
+<script>
+const API = '';
+
+// ── State ──────────────────────────────────────────
+let sessions = [];
+let activeSessionId = null;
+let isStreaming = false;
+let opts = { search: false, kb: false };
+
+// ── DOM ────────────────────────────────────────────
+const sessionList     = document.getElementById('session-list');
+const noSession       = document.getElementById('no-session');
+const chatArea        = document.getElementById('chat-area');
+const messagesEl      = document.getElementById('messages');
+const messageInput    = document.getElementById('message-input');
+const sendBtn         = document.getElementById('send-btn');
+const chatSessionName = document.getElementById('chat-session-name');
+const kbPanel         = document.getElementById('kb-panel');
+const kbList          = document.getElementById('kb-list');
+const kbFileInput     = document.getElementById('kb-file-input');
+const kbUploadArea    = document.getElementById('kb-upload-area');
+const toastEl         = document.getElementById('toast');
+const newSessionModal = document.getElementById('new-session-modal');
+const newSessionName  = document.getElementById('new-session-name');
+
+// ── Toast ──────────────────────────────────────────
+function toast(msg, duration = 2500) {
+  toastEl.textContent = msg;
+  toastEl.classList.add('show');
+  setTimeout(() => toastEl.classList.remove('show'), duration);
+}
+
+// ── Sessions ───────────────────────────────────────
+async function loadSessions() {
+  const res = await fetch(`${API}/api/sessions`);
+  sessions = await res.json();
+  renderSessionList();
+}
+
+function renderSessionList() {
+  sessionList.innerHTML = '';
+  if (!sessions.length) {
+    sessionList.innerHTML = '<div style="padding:16px;color:var(--text-muted);font-size:13px;text-align:center">暂无会话</div>';
+    return;
+  }
+  sessions.forEach(s => {
+    const el = document.createElement('div');
+    el.className = 'session-item' + (s.id === activeSessionId ? ' active' : '');
+    el.dataset.id = s.id;
+    el.innerHTML = `
+      <span class="session-dot"></span>
+      <span class="session-name">${escHtml(s.name || '未命名会话')}</span>
+      <button class="session-delete" data-id="${s.id}" title="删除">✕</button>
+    `;
+    el.addEventListener('click', (e) => {
+      if (e.target.classList.contains('session-delete')) return;
+      selectSession(s.id);
+    });
+    el.querySelector('.session-delete').addEventListener('click', (e) => {
+      e.stopPropagation();
+      deleteSession(s.id);
+    });
+    sessionList.appendChild(el);
+  });
+}
+
+async function selectSession(id) {
+  activeSessionId = id;
+  renderSessionList();
+  const s = sessions.find(s => s.id === id);
+  chatSessionName.textContent = s?.name || '未命名会话';
+  noSession.style.display = 'none';
+  chatArea.style.display = 'flex';
+  await loadHistory(id);
+}
+
+async function loadHistory(id) {
+  messagesEl.innerHTML = '';
+  const res = await fetch(`${API}/api/sessions/${id}/history`);
+  if (!res.ok) return;
+  const data = await res.json();
+  data.messages.forEach(m => {
+    if (m.content) appendMessage(m.role, m.content);
+  });
+  scrollToBottom();
+}
+
+async function createSession(name) {
+  const res = await fetch(`${API}/api/sessions`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name })
+  });
+  const s = await res.json();
+  sessions.unshift(s);
+  renderSessionList();
+  await selectSession(s.id);
+  toast('会话已创建');
+}
+
+async function deleteSession(id) {
+  await fetch(`${API}/api/sessions/${id}`, { method: 'DELETE' });
+  sessions = sessions.filter(s => s.id !== id);
+  if (activeSessionId === id) {
+    activeSessionId = null;
+    noSession.style.display = 'flex';
+    chatArea.style.display = 'none';
+  }
+  renderSessionList();
+  toast('会话已删除');
+}
+
+// ── Chat ───────────────────────────────────────────
+function appendMessage(role, text) {
+  const msgEl = document.createElement('div');
+  msgEl.className = `message ${role}`;
+  const avatar = role === 'user' ? '👤' : '🤖';
+  msgEl.innerHTML = `
+    <div class="avatar">${avatar}</div>
+    <div class="bubble">${renderMarkdown(text)}</div>
+  `;
+  messagesEl.appendChild(msgEl);
+  return msgEl;
+}
+
+function appendAssistantStreaming() {
+  const msgEl = document.createElement('div');
+  msgEl.className = 'message assistant';
+  msgEl.innerHTML = `<div class="avatar">🤖</div><div class="bubble streaming-bubble"></div>`;
+  messagesEl.appendChild(msgEl);
+  return msgEl.querySelector('.streaming-bubble');
+}
+
+async function sendMessage() {
+  if (!activeSessionId || isStreaming) return;
+  const text = messageInput.value.trim();
+  if (!text) return;
+
+  messageInput.value = '';
+  autoResizeTextarea();
+  isStreaming = true;
+  sendBtn.disabled = true;
+
+  appendMessage('user', text);
+
+  const bubble = appendAssistantStreaming();
+  let responseText = '';
+  let toolBadgeEl = null;
+  let textNode = null;
+  let cursorEl = null;
+
+  // cursor
+  cursorEl = document.createElement('span');
+  cursorEl.className = 'cursor';
+  bubble.appendChild(cursorEl);
+
+  scrollToBottom();
+
+  const body = {
+    message: text,
+    useWebSearch: opts.search,
+    includeKnowledgeBase: opts.kb,
+  };
+
+  try {
+    const res = await fetch(`${API}/api/sessions/${activeSessionId}/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    });
+
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = '';
+
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split('\n');
+      buffer = lines.pop();
+
+      for (const line of lines) {
+        if (!line.startsWith('data: ')) continue;
+        const evt = JSON.parse(line.slice(6));
+
+        if (evt.type === 'tool_use') {
+          if (!toolBadgeEl) {
+            toolBadgeEl = document.createElement('div');
+            toolBadgeEl.className = 'tool-badge';
+            toolBadgeEl.innerHTML = `🔍 正在搜索网络…`;
+            bubble.insertBefore(toolBadgeEl, cursorEl);
+          }
+        } else if (evt.type === 'text_delta') {
+          if (toolBadgeEl) {
+            toolBadgeEl.remove();
+            toolBadgeEl = null;
+          }
+          responseText += evt.content;
+          if (!textNode) {
+            textNode = document.createElement('div');
+            textNode.className = 'response-text';
+            bubble.insertBefore(textNode, cursorEl);
+          }
+          textNode.innerHTML = renderMarkdown(responseText);
+          scrollToBottom();
+        } else if (evt.type === 'done') {
+          cursorEl.remove();
+          if (evt.usage) {
+            const usageEl = document.createElement('div');
+            usageEl.className = 'usage-info';
+            usageEl.textContent = `↑${evt.usage.inputTokens} ↓${evt.usage.outputTokens} tokens`;
+            bubble.appendChild(usageEl);
+          }
+        } else if (evt.type === 'error') {
+          cursorEl.remove();
+          bubble.innerHTML = `<span style="color:var(--danger)">⚠️ ${escHtml(evt.error)}</span>`;
+        }
+      }
+    }
+  } catch (err) {
+    cursorEl?.remove();
+    bubble.innerHTML = `<span style="color:var(--danger)">⚠️ 连接错误: ${escHtml(err.message)}</span>`;
+  }
+
+  isStreaming = false;
+  sendBtn.disabled = false;
+  messageInput.focus();
+  scrollToBottom();
+}
+
+// ── Knowledge Base ─────────────────────────────────
+async function loadKB() {
+  const res = await fetch(`${API}/api/kb/files`);
+  const files = await res.json();
+  renderKBList(files);
+}
+
+function renderKBList(files) {
+  if (!files.length) {
+    kbList.innerHTML = '<div id="kb-empty">暂无文件<br>上传文件以丰富知识库</div>';
+    return;
+  }
+  kbList.innerHTML = '';
+  files.forEach(f => {
+    const el = document.createElement('div');
+    el.className = 'kb-item' + (f.supported ? '' : ' unsupported');
+    el.innerHTML = `
+      <span class="kb-icon">${fileIcon(f.mimeType)}</span>
+      <div class="kb-info">
+        <div class="kb-name" title="${escHtml(f.name)}">${escHtml(f.name)}</div>
+        <div class="kb-meta">${formatSize(f.size)} · ${f.supported ? '✓ 已支持' : '⚠ 不支持'}</div>
+      </div>
+      <button class="kb-delete" data-id="${f.fileId}">✕</button>
+    `;
+    el.querySelector('.kb-delete').addEventListener('click', () => deleteKBFile(f.fileId));
+    kbList.appendChild(el);
+  });
+}
+
+async function uploadKBFile(file) {
+  const progressEl = document.createElement('div');
+  progressEl.className = 'upload-progress';
+  progressEl.innerHTML = `<div class="spinner"></div> 上传中: ${escHtml(file.name)}`;
+  kbList.prepend(progressEl);
+
+  const form = new FormData();
+  form.append('file', file);
+
+  try {
+    const res = await fetch(`${API}/api/kb/files`, { method: 'POST', body: form });
+    progressEl.remove();
+    if (res.ok) {
+      toast(`已上传: ${file.name}`);
+      await loadKB();
+    } else {
+      const e = await res.json();
+      toast(`上传失败: ${e.error}`);
+    }
+  } catch (err) {
+    progressEl.remove();
+    toast(`上传失败: ${err.message}`);
+  }
+}
+
+async function deleteKBFile(fileId) {
+  const res = await fetch(`${API}/api/kb/files/${fileId}`, { method: 'DELETE' });
+  if (res.ok) {
+    toast('文件已删除');
+    await loadKB();
+  }
+}
+
+// ── Helpers ────────────────────────────────────────
+function scrollToBottom() {
+  messagesEl.scrollTop = messagesEl.scrollHeight;
+}
+
+function escHtml(str) {
+  return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function formatSize(bytes) {
+  if (bytes < 1024) return bytes + ' B';
+  if (bytes < 1024*1024) return (bytes/1024).toFixed(1) + ' KB';
+  return (bytes/1024/1024).toFixed(1) + ' MB';
+}
+
+function fileIcon(mime) {
+  if (!mime) return '📄';
+  if (mime.includes('pdf')) return '📕';
+  if (mime.includes('image')) return '🖼️';
+  if (mime.includes('word') || mime.includes('document')) return '📝';
+  if (mime.includes('spreadsheet') || mime.includes('excel')) return '📊';
+  if (mime.includes('text')) return '📄';
+  return '📎';
+}
+
+function autoResizeTextarea() {
+  messageInput.style.height = 'auto';
+  messageInput.style.height = Math.min(messageInput.scrollHeight, 160) + 'px';
+}
+
+function renderMarkdown(text) {
+  return DOMPurify.sanitize(marked.parse(text));
+}
+
+// ── Event Listeners ────────────────────────────────
+document.getElementById('new-session-btn').addEventListener('click', () => {
+  newSessionName.value = '';
+  newSessionModal.classList.remove('hidden');
+  setTimeout(() => newSessionName.focus(), 50);
+});
+
+document.getElementById('modal-cancel').addEventListener('click', () => {
+  newSessionModal.classList.add('hidden');
+});
+
+document.getElementById('modal-confirm').addEventListener('click', () => {
+  newSessionModal.classList.add('hidden');
+  createSession(newSessionName.value.trim() || `会话 ${sessions.length + 1}`);
+});
+
+newSessionName.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') document.getElementById('modal-confirm').click();
+  if (e.key === 'Escape') document.getElementById('modal-cancel').click();
+});
+
+document.getElementById('clear-history-btn').addEventListener('click', async () => {
+  if (!activeSessionId) return;
+  await fetch(`${API}/api/sessions/${activeSessionId}/history`, { method: 'DELETE' });
+  messagesEl.innerHTML = '';
+  toast('对话记录已清空');
+});
+
+sendBtn.addEventListener('click', sendMessage);
+
+messageInput.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault();
+    sendMessage();
+  }
+});
+
+messageInput.addEventListener('input', autoResizeTextarea);
+
+// Options toggles
+function setupToggle(id, key) {
+  const btn = document.getElementById(id);
+  btn.addEventListener('click', () => {
+    opts[key] = !opts[key];
+    btn.classList.toggle('active', opts[key]);
+  });
+}
+setupToggle('opt-search', 'search');
+setupToggle('opt-kb', 'kb');
+
+// KB panel
+document.getElementById('kb-toggle-btn').addEventListener('click', () => {
+  kbPanel.classList.toggle('hidden');
+  if (!kbPanel.classList.contains('hidden')) loadKB();
+});
+
+document.getElementById('kb-close').addEventListener('click', () => {
+  kbPanel.classList.add('hidden');
+});
+
+// File upload
+kbUploadArea.addEventListener('click', () => kbFileInput.click());
+
+kbFileInput.addEventListener('change', async (e) => {
+  for (const file of e.target.files) await uploadKBFile(file);
+  kbFileInput.value = '';
+});
+
+kbUploadArea.addEventListener('dragover', (e) => {
+  e.preventDefault();
+  kbUploadArea.classList.add('drag-over');
+});
+kbUploadArea.addEventListener('dragleave', () => kbUploadArea.classList.remove('drag-over'));
+kbUploadArea.addEventListener('drop', async (e) => {
+  e.preventDefault();
+  kbUploadArea.classList.remove('drag-over');
+  for (const file of e.dataTransfer.files) await uploadKBFile(file);
+});
+
+// ── Init ───────────────────────────────────────────
+loadSessions();
+</script>
+</body>
+</html>

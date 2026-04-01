@@ -1,0 +1,7 @@
+node_modules/
+dist/
+.env
+data/kb-files/
+data/kb-texts/
+data/kb-metadata.json
+*.log
